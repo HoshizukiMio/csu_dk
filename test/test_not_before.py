@@ -256,7 +256,7 @@ def test_schedule_notice_stops_after_three_attempts(saved, monkeypatch, raises):
             {'level': 'warning', 'account_id': account['id'], 'attempt': 3}) in events
 
 
-def test_schedule_mail_has_no_frame_and_only_username_tail(monkeypatch):
+def test_schedule_mail_uses_branded_template_and_only_username_tail(monkeypatch):
     from app import mailer
 
     sent = []
@@ -265,10 +265,10 @@ def test_schedule_mail_has_no_frame_and_only_username_tail(monkeypatch):
     mailer.send_schedule_reset_notice('test@example.com', '1234567890', '21:00', '18:00', '20:00')
     _, subject, body = sent[0]
     assert subject == '【CSU打卡】打卡时间已调整'
+    assert 'CSU打卡' in body
     assert '7890' in body and '1234567890' not in body
     assert '18:00–20:00' in body and '不早于 21:00' in body
     assert '系统已清空该设置，恢复默认调度' in body
-    assert 'border' not in body and 'mail/base' not in body
 
 
 def test_disabled_mail_preserves_task_until_enabled(saved, monkeypatch):

@@ -3,12 +3,48 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="supported-color-schemes" content="dark">
 <title>{% block title %}CSU打卡{% endblock %}</title>
 </head>
-<body style="margin:0;background:#fff;color:#000;font:16px/1.6 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
-  <div style="max-width:480px;margin:32px auto;padding:24px;border:2px solid #000;">
-    <p style="margin:0 0 16px;font-weight:700;">CSU打卡</p>
-    {% block content %}{% endblock %}
-  </div>
+<body style="margin:0;padding:0;background-color:#050816;color:#f8fafc;font-family:'PingFang SC','Microsoft YaHei',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;-webkit-font-smoothing:antialiased;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;border-collapse:collapse;background-color:#050816;background-image:radial-gradient(circle at top,#1e293b 0%,#050816 70%);">
+    <tr>
+      <td align="center" style="padding:32px 16px;">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:520px;width:100%;border-collapse:separate;border-spacing:0;background-color:#0e162a;background-image:linear-gradient(155deg,#131f3b 0%,#0b1224 100%);border:1px solid #2a3b5c;border-radius:20px;overflow:hidden;box-shadow:0 16px 40px rgba(0,0,0,0.45);">
+          <tr>
+            <td style="height:3px;line-height:3px;font-size:0;background-color:#38bdf8;background-image:linear-gradient(90deg,#38bdf8 0%,#818cf8 100%);">&nbsp;</td>
+          </tr>
+          <tr>
+            <td style="padding:26px 28px 18px;">
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border-collapse:collapse;">
+                <tr>
+                  <td valign="middle">
+                    <div style="font-size:11px;font-weight:600;letter-spacing:1.4px;text-transform:uppercase;color:#94a3b8;margin:0 0 4px;">CSU AUTO CHECK-IN</div>
+                    <div style="font-size:21px;font-weight:700;letter-spacing:0.6px;color:#f8fafc;margin:0;">CSU打卡</div>
+                  </td>
+                  <td align="right" valign="middle">
+                    {% block badge %}{% endblock %}
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:0 28px 24px;font-size:14px;line-height:1.65;color:#e2e8f0;">
+              {% block content %}{% endblock %}
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:16px 28px 22px;border-top:1px solid #1e2d4a;background-color:#091021;">
+              <p style="margin:0;font-size:12px;line-height:1.6;color:#94a3b8;">
+                此邮件由 <a href="https://csudk.hoshizukimio.moe" style="color:#bae6fd;text-decoration:none;">CSU打卡</a> 自动发送，请勿直接回复。
+              </p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
 </body>
 </html>

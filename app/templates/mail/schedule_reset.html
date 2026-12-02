@@ -1,8 +1,16 @@
-<!DOCTYPE html>
-<html lang="zh-CN">
-<head><meta charset="utf-8"><title>打卡时间已调整</title></head>
-<body>
-<p>学号尾号 {{ username_tail }} 的学校打卡时段已变更为 {{ start }}–{{ end }}，原设置“不早于 {{ not_before }}”已失效。</p>
-<p>系统已清空该设置，恢复默认调度。如需指定时间，请登录后重新设置。</p>
-</body>
-</html>
+{% extends "mail/base.html" %}
+{% block title %}打卡时间已调整 · CSU打卡{% endblock %}
+{% block badge %}
+<span style="display:inline-block;padding:4px 10px;border-radius:9999px;font-size:12px;font-weight:600;background-color:#3a270c;border:1px solid #fbbf24;color:#fde68a;">时段调整</span>
+{% endblock %}
+{% block content %}
+<div style="margin:0 0 16px;padding:15px 18px;border-radius:14px;background-color:#241a0a;border:1px solid #785517;color:#fde68a;font-size:14px;line-height:1.65;">
+  学号尾号 {{ username_tail }} 的学校打卡时段已变更为 {{ start }}–{{ end }}，原设置“不早于 {{ not_before }}”已失效。
+</div>
+<div style="margin:0 0 18px;padding:14px 16px;border-radius:14px;background-color:#060c1b;border:1px solid #1e2d4a;font-size:13px;color:#cbd5e1;line-height:1.65;">
+  系统已清空该设置，恢复默认调度。如需指定时间，请登录后重新设置。
+</div>
+<div style="margin:0;">
+  <a href="https://csudk.hoshizukimio.moe" style="display:inline-block;padding:10px 20px;border-radius:12px;background-color:#2563eb;background-image:linear-gradient(135deg,#0ea5e9 0%,#6366f1 100%);border:1px solid #7dd3fc;color:#ffffff;font-size:13px;font-weight:600;text-decoration:none;">前往 CSU打卡 查看设置</a>
+</div>
+{% endblock %}

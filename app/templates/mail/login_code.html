@@ -1,6 +1,13 @@
 {% extends "mail/base.html" %}
-{% block title %}登录验证码{% endblock %}
+{% block title %}登录验证码 · CSU打卡{% endblock %}
+{% block badge %}
+<span style="display:inline-block;padding:4px 10px;border-radius:9999px;font-size:12px;font-weight:600;background-color:#0c2d48;border:1px solid #38bdf8;color:#bae6fd;">登录验证</span>
+{% endblock %}
 {% block content %}
-<p style="margin:0 0 12px;">登录验证码是 <strong style="font-size:20px;letter-spacing:2px;">{{ code }}</strong>，{{ minutes }} 分钟内有效。</p>
-<p style="margin:0;color:#666;">如果不是你本人操作，请忽略这封邮件。</p>
+<p style="margin:0 0 16px;color:#cbd5e1;">你正在登录 CSU打卡，请使用以下一次性验证码完成验证：</p>
+<div style="margin:0 0 16px;padding:20px 16px;border-radius:14px;background-color:#060c1b;border:1px solid #1e2d4a;text-align:center;">
+  <div style="font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:32px;font-weight:700;letter-spacing:8px;color:#ffffff;font-variant-numeric:tabular-nums;line-height:1.2;">{{ code }}</div>
+  <div style="margin-top:10px;font-size:12px;color:#94a3b8;">验证码 <span style="color:#bae6fd;font-weight:600;">{{ minutes }} 分钟内有效</span></div>
+</div>
+<p style="margin:0;font-size:12px;color:#94a3b8;">如果不是你本人操作，请直接忽略这封邮件。</p>
 {% endblock %}
