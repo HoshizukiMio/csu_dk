@@ -1,5 +1,4 @@
 
-
 function startCountdown(button) {
   let left = Number(button.dataset.cooldown || 0);
   if (!left || button.dataset.counting) return;

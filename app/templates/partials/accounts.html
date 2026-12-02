@@ -1,6 +1,6 @@
-<section class="card" id="accounts-card"
+<section class="card surface-glass" id="accounts-card"
          hx-get="/ui/accounts?open={{ open_id or '' }}" hx-trigger="every 30s" hx-swap="outerHTML">
-  <h2>账号列表</h2>
+  <h2 class="card-title">账号列表</h2>
   <div class="table-wrap">
     <table class="accounts">
       <thead>
@@ -13,7 +13,7 @@
           <td class="mono" data-label="学号">{{ a.csu_username }}</td>
           <td class="{{ item.status.cls }}" data-label="账号状态">{{ item.status.text }}</td>
           <td data-label="自动打卡">
-            <button class="check" role="checkbox" aria-checked="{{ 'true' if a.enabled else 'false' }}"
+            <button type="button" class="check" role="checkbox" aria-checked="{{ 'true' if a.enabled else 'false' }}"
                     aria-label="自动打卡"
                     title="{{ '点击关闭自动打卡' if a.enabled else '点击开启自动打卡' }}"
                     hx-post="/ui/accounts/{{ a.id }}/toggle?open={{ open_id or '' }}" hx-target="#accounts-card" hx-swap="outerHTML">
@@ -32,7 +32,7 @@
           <td class="{{ item.today.cls }}" data-label="今日结果"{% if item.window %} title="打卡时段 {{ item.window }}"{% endif %}>{{ item.today.label }}</td>
           <td data-label="楼栋"{% if not a.dkdz %} class="muted" title="学校按你申报的地址返回的楼栋名，首次打卡时自动补上"{% endif %}>{{ a.dkdz or '—' }}</td>
           <td class="right">
-            <button class="plain manage" aria-expanded="{{ 'true' if open_id == a.id else 'false' }}"
+            <button type="button" class="btn btn-secondary btn-xs manage" aria-expanded="{{ 'true' if open_id == a.id else 'false' }}"
                     hx-get="/ui/accounts?open={{ '' if open_id == a.id else a.id }}" hx-target="#accounts-card" hx-swap="outerHTML">
               {{ "收起" if open_id == a.id else "管理" }}
             </button>
@@ -42,14 +42,14 @@
         <tr class="actions-row" data-role="actions">
           <td colspan="7">
             <div class="actions">
-              <button type="button" class="plain" data-edit-time="not-before-{{ a.id }}" aria-controls="not-before-{{ a.id }}" aria-expanded="false">设置不早于</button>
-              <button class="plain" hx-post="/ui/accounts/{{ a.id }}/run" hx-target="#accounts-card" hx-swap="outerHTML">立即打卡</button>
-              <button class="plain" hx-get="/ui/form?edit={{ a.id }}" hx-target="#form-card"
+              <button type="button" class="btn btn-secondary btn-sm" data-edit-time="not-before-{{ a.id }}" aria-controls="not-before-{{ a.id }}" aria-expanded="false">设置不早于</button>
+              <button type="button" class="btn btn-secondary btn-sm" hx-post="/ui/accounts/{{ a.id }}/run" hx-target="#accounts-card" hx-swap="outerHTML">立即打卡</button>
+              <button type="button" class="btn btn-secondary btn-sm" hx-get="/ui/form?edit={{ a.id }}" hx-target="#form-card"
                     hx-swap="outerHTML show:top showTarget:body">编辑账号</button>
-              <button class="plain" hx-post="/ui/accounts/{{ a.id }}/relogin" hx-target="#accounts-card" hx-swap="outerHTML">重新上号</button>
-              <button class="plain" hx-get="/ui/accounts/{{ a.id }}/records" hx-target="#records-card"
+              <button type="button" class="btn btn-secondary btn-sm" hx-post="/ui/accounts/{{ a.id }}/relogin" hx-target="#accounts-card" hx-swap="outerHTML">重新上号</button>
+              <button type="button" class="btn btn-secondary btn-sm" hx-get="/ui/accounts/{{ a.id }}/records" hx-target="#records-card"
                     hx-swap="outerHTML show:top showTarget:#records-card">历史记录</button>
-              <button class="plain danger" hx-post="/ui/accounts/{{ a.id }}/delete" hx-target="#accounts-card" hx-swap="outerHTML"
+              <button type="button" class="btn btn-danger btn-sm" hx-post="/ui/accounts/{{ a.id }}/delete" hx-target="#accounts-card" hx-swap="outerHTML"
                       hx-confirm="删除这个账号及其记录？">删除账号</button>
             </div>
             <p class="msg {{ (messages.get(a.id) or {}).get('kind', '') }}">{{ (messages.get(a.id) or {}).get('text', '') }}</p>

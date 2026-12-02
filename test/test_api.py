@@ -209,7 +209,7 @@ def test_accounts_are_isolated_per_user(owner):
 def test_static_pages_not_cached(client):
     response = client.get("/")
     assert response.status_code == 200
-    assert "妙妙道具" in response.text
+    assert "CSU打卡" in response.text
     assert response.headers["cache-control"] == "no-cache"
 
     asset = client.get("/static/app.css")

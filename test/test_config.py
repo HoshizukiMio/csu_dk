@@ -27,7 +27,9 @@ SPECIAL = {
     "CSU_DK_CHECKIN_START": "19:30",
     "CSU_DK_COOKIE_SECURE": "true",            # 示例建议值与代码默认值不同
     "MAIL_FROM": "Changed <changed@example.com>",
-    "PLUNK_API_URL": "https://mail.example.com",
+    "SMTP_HOST": "smtp.example.com",
+    "SMTP_PORT": "587",
+    "SMTP_SECURITY": "starttls",
 }
 
 
@@ -57,22 +59,44 @@ def test_data_dir_defaults_into_project(monkeypatch):
     assert not re.search(r"^CSU_DK_TEST_DATA_DIR=", EXAMPLE.read_text(), re.M)
 
 
-def test_blank_plunk_settings_are_treated_as_unset(monkeypatch):
-    monkeypatch.setenv("PLUNK_API_URL", "")
-    monkeypatch.setenv("PLUNK_SECRET_KEY", "")
+def test_blank_smtp_settings_fall_back_to_defaults(monkeypatch):
+    monkeypatch.setenv("SMTP_HOST", "")
+    monkeypatch.setenv("SMTP_PORT", "")
+    monkeypatch.setenv("SMTP_USERNAME", "")
+    monkeypatch.setenv("SMTP_PASSWORD", "")
+    monkeypatch.setenv("SMTP_SECURITY", "")
     settings = Settings()
-    assert settings.plunk_api_url == "https://next-api.useplunk.com"
-    assert settings.plunk_secret_key == ""
+    assert settings.smtp_host == ""
+    assert settings.smtp_port == 465
+    assert settings.smtp_username == ""
+    assert settings.smtp_password == ""
+    assert settings.smtp_security == "ssl"
 
 
 @pytest.mark.parametrize("value", [
-    "ftp://mail.example.com",
-    "https://user:pass@mail.example.com",
-    "mail.example.com",
+    "smtp://mail.example.com",
+    "https://mail.example.com",
+    "mail.example.com/path",
+    "user@mail.example.com",
+    "mail example.com",
 ])
-def test_plunk_api_url_rejects_invalid_values(monkeypatch, value):
-    monkeypatch.setenv("PLUNK_API_URL", value)
-    with pytest.raises(ValueError, match="PLUNK_API_URL"):
+def test_smtp_host_rejects_invalid_values(monkeypatch, value):
+    monkeypatch.setenv("SMTP_HOST", value)
+    with pytest.raises(ValueError, match="SMTP_HOST"):
+        Settings()
+
+
+@pytest.mark.parametrize("value", ["0", "70000", "not-a-port"])
+def test_smtp_port_rejects_invalid_values(monkeypatch, value):
+    monkeypatch.setenv("SMTP_PORT", value)
+    with pytest.raises(ValueError):
+        Settings()
+
+
+@pytest.mark.parametrize("value", ["tls", "auto", "plain"])
+def test_smtp_security_rejects_invalid_values(monkeypatch, value):
+    monkeypatch.setenv("SMTP_SECURITY", value)
+    with pytest.raises(ValueError, match="SMTP_SECURITY"):
         Settings()
 
 

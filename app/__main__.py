@@ -19,7 +19,7 @@ def _banner() -> None:
 
     host = f"[{cfg.config.host}]" if ":" in cfg.config.host else cfg.config.host
     print("\n" + "=" * 64)
-    print("  中南大学妙妙道具服务端（Python + FastAPI）")
+    print("  CSU打卡服务端（Python + FastAPI）")
     print("=" * 64)
     print(f"  数据目录   : {cfg.DATA_DIR}")
     print(f"  数据库     : {cfg.DB_PATH}")

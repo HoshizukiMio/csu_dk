@@ -1,19 +1,23 @@
-<section class="card" id="form-card">
-  <h2><span>{{ "编辑打卡账号" if editing else "添加打卡账号" }}</span>
+<section class="card surface-glass" id="form-card">
+  <h2 class="card-title">
+    <span>{{ "编辑打卡账号" if editing else "添加打卡账号" }}</span>
     {% if editing %}
-    <button class="plain" hx-get="/ui/form" hx-target="#form-card" hx-swap="outerHTML">取消编辑</button>
+    <button type="button" class="btn btn-secondary btn-sm" hx-get="/ui/form" hx-target="#form-card" hx-swap="outerHTML">取消编辑</button>
     {% endif %}
   </h2>
   <form hx-post="/ui/accounts" hx-target="#form-card" hx-swap="outerHTML">
     <div class="fieldblock">
       <div class="fieldrow">
         <label>学号
-          <input name="csuUsername" required pattern="[A-Za-z0-9]+" autocomplete="off"
+          <input name="csuUsername" type="text" required pattern="[A-Za-z0-9]+" autocomplete="off"
+                 placeholder="请输入学号"
                  value="{{ editing.csu_username if editing else '' }}" {% if editing %}readonly{% endif %}>
         </label>
         <label>密码
           <span class="secret">
-            <input name="password" type="password" autocomplete="new-password" {% if not editing %}required{% endif %}>
+            <input name="password" type="password" autocomplete="new-password"
+                   placeholder="{{ '留空则不修改密码' if editing else '请输入统一身份认证密码' }}"
+                   {% if not editing %}required{% endif %}>
             <button type="button" class="reveal" data-reveal aria-pressed="false"
                     aria-label="显示密码" title="显示密码">
               <svg class="eye-on" width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="none"
@@ -29,7 +33,7 @@
             </button>
           </span>
         </label>
-        <button type="submit">{{ "保存" if editing else "添加" }}</button>
+        <button type="submit" class="btn">{{ "保存" if editing else "添加" }}</button>
       </div>
       <p class="msg {{ msg_kind }}">{{ msg or '' }}</p>
     </div>

@@ -264,7 +264,7 @@ def test_schedule_mail_has_no_frame_and_only_username_tail(monkeypatch):
     monkeypatch.setattr(mailer, '_send', lambda *args: sent.append(args) or {'sent': True, 'id': 'test'})
     mailer.send_schedule_reset_notice('test@example.com', '1234567890', '21:00', '18:00', '20:00')
     _, subject, body = sent[0]
-    assert subject == '【妙妙道具】打卡时间已调整'
+    assert subject == '【CSU打卡】打卡时间已调整'
     assert '7890' in body and '1234567890' not in body
     assert '18:00–20:00' in body and '不早于 21:00' in body
     assert '系统已清空该设置，恢复默认调度' in body

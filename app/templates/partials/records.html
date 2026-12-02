@@ -1,11 +1,13 @@
-<section class="card{% if not records %} hidden{% endif %}" id="records-card">
+<section class="card surface-glass{% if not records %} hidden{% endif %}" id="records-card">
   <button type="button" class="card-close" title="关闭" aria-label="关闭"
           hx-get="/ui/records/close" hx-target="#records-card" hx-swap="outerHTML">
     <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
       <path d="M1 1 13 13M13 1 1 13" stroke="currentColor" stroke-width="2"/>
     </svg>
   </button>
-  <h2>历史记录 <span class="mono" id="records-title">{{ account.csu_username if account else '' }}</span></h2>
+  <h2 class="card-title">
+    <span class="card-title-group">历史记录 <span class="mono" id="records-title">{{ account.csu_username if account else '' }}</span></span>
+  </h2>
   <div class="table-wrap">
     <table id="records">
       <thead><tr><th>时间</th><th>结果</th><th>说明</th></tr></thead>

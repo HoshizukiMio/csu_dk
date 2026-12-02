@@ -1,17 +1,22 @@
-"""Plunk 事务邮件；未配置时提供本地调试验证码。"""
+"""SMTP 事务邮件；未配置时提供本地调试验证码。"""
 from __future__ import annotations
 
+import smtplib
+import ssl
+import uuid
+from email.message import EmailMessage
+from email.utils import formataddr, formatdate
 from pathlib import Path
 
-import requests
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 from . import config as cfg
 from .errors import UpstreamError
 from .log import log_event
 
-VERIFICATION_CODE_SUBJECT = "【妙妙道具】登录验证码"
-CREDENTIAL_INVALID_SUBJECT = "【妙妙道具】账号登录异常"
+VERIFICATION_CODE_SUBJECT = "【CSU打卡】登录验证码"
+CREDENTIAL_INVALID_SUBJECT = "【CSU打卡】账号登录异常"
+SCHEDULE_RESET_SUBJECT = "【CSU打卡】打卡时间已调整"
 TIMEOUT_SECONDS = 15
 _ENV = Environment(
     loader=FileSystemLoader(Path(__file__).parent / "templates"),
@@ -20,7 +25,7 @@ _ENV = Environment(
 
 
 def mailer_enabled() -> bool:
-    return bool(cfg.config.plunk_secret_key and cfg.config.mail_from)
+    return bool(cfg.config.smtp_host and cfg.config.mail_from)
 
 
 def credential_invalid_notice_enabled() -> bool:
@@ -31,39 +36,60 @@ def _render(name: str, **context: object) -> str:
     return _ENV.get_template(f"mail/{name}.html").render(**context)
 
 
-def _post(payload: dict) -> str:
+def _build_message(recipient: str, subject: str, html_body: str) -> tuple[EmailMessage, str, str]:
+    sender = cfg.parse_mail_from(cfg.config.mail_from)
+    from_header = formataddr((sender.name, sender.email)) if sender.name else sender.email
+    domain = sender.email.rsplit("@", 1)[-1]
+    message_id = uuid.uuid4().hex
+
+    msg = EmailMessage()
+    msg["From"] = from_header
+    msg["To"] = recipient
+    msg["Subject"] = subject
+    msg["Date"] = formatdate(localtime=True)
+    msg["Message-ID"] = f"<{message_id}@{domain}>"
+    msg.set_content(html_body, subtype="html", charset="utf-8")
+    return msg, sender.email, message_id
+
+
+def _deliver(msg: EmailMessage, sender_email: str, recipient: str) -> None:
+    security = cfg.config.smtp_security
+    ssl_context = ssl.create_default_context() if security in {"ssl", "starttls"} else None
     try:
-        response = requests.post(
-            f"{cfg.config.plunk_api_url}/v1/send",
-            json=payload,
-            headers={"Authorization": f"Bearer {cfg.config.plunk_secret_key}"},
-            timeout=TIMEOUT_SECONDS,
-            allow_redirects=False,
-        )
-    except requests.RequestException as error:
+        if security == "ssl":
+            with smtplib.SMTP_SSL(
+                cfg.config.smtp_host,
+                cfg.config.smtp_port,
+                timeout=TIMEOUT_SECONDS,
+                context=ssl_context,
+            ) as client:
+                if cfg.config.smtp_username:
+                    client.login(cfg.config.smtp_username, cfg.config.smtp_password)
+                refused = client.send_message(msg, from_addr=sender_email, to_addrs=[recipient])
+        else:
+            with smtplib.SMTP(
+                cfg.config.smtp_host,
+                cfg.config.smtp_port,
+                timeout=TIMEOUT_SECONDS,
+            ) as client:
+                if security == "starttls":
+                    client.ehlo()
+                    client.starttls(context=ssl_context)
+                    client.ehlo()
+                if cfg.config.smtp_username:
+                    client.login(cfg.config.smtp_username, cfg.config.smtp_password)
+                refused = client.send_message(msg, from_addr=sender_email, to_addrs=[recipient])
+    except (smtplib.SMTPException, OSError) as error:
         raise UpstreamError("邮件发送失败，请稍后重试") from error
-    if response.status_code != 200:
+
+    if refused:
         raise UpstreamError("邮件发送失败，请稍后重试")
-    try:
-        body = response.json()
-    except ValueError as error:
-        raise UpstreamError("邮件发送失败，请稍后重试") from error
-    data = body.get("data") if isinstance(body, dict) and body.get("success") is True else None
-    emails = data.get("emails") if isinstance(data, dict) else None
-    email_id = emails[0].get("email") if isinstance(emails, list) and emails and isinstance(emails[0], dict) else None
-    if not isinstance(email_id, str) or not email_id:
-        raise UpstreamError("邮件发送失败，请稍后重试")
-    return email_id
 
 
 def _send(email: str, subject: str, body: str) -> dict:
-    # 省略 data 字段，避免将验证码和学号尾号写入联系人资料。
-    return {"sent": True, "id": _post({
-        "to": email,
-        "subject": subject,
-        "body": body,
-        "from": cfg.parse_mail_from(cfg.config.mail_from),
-    })}
+    msg, sender_email, message_id = _build_message(email, subject, body)
+    _deliver(msg, sender_email, email)
+    return {"sent": True, "id": message_id}
 
 
 def send_login_code(email: str, code: str) -> dict:
@@ -93,7 +119,7 @@ def send_credential_invalid_notice(email: str, username: str) -> dict:
 def send_schedule_reset_notice(email: str, username: str, not_before: str, start: str, end: str) -> dict:
     if not mailer_enabled():
         return {"sent": False}
-    result = _send(email, "【妙妙道具】打卡时间已调整", _render(
+    result = _send(email, SCHEDULE_RESET_SUBJECT, _render(
         "schedule_reset", username_tail=username[-4:] if username else "",
         not_before=not_before, start=start, end=end))
     log_event("mail.schedule_reset_sent", email=email, message_id=result["id"])

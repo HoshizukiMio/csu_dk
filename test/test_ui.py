@@ -48,7 +48,7 @@ def make_account(user_id: int, username: str, **overrides) -> dict:
 
 def test_login_page_has_disabled_code_field(client):
     html = client.get("/").text
-    assert "妙妙道具" in html
+    assert "CSU打卡" in html
     assert "disabled" in html
 
 
@@ -120,26 +120,16 @@ def test_message_lives_inside_the_swapped_panel(client):
     assert 'hx-target="#login-form"' not in html
 
 
-def test_donate_page_is_public(client, monkeypatch):
-    from bs4 import BeautifulSoup
+def test_donate_removed_and_footer_uses_fork_links(client):
+    assert client.get("/donate").status_code == 404
 
-    from app import ui
-
-    original = Path.read_text
-
-    def read_text(path, *args, **kwargs):
-        if path.name == "donors.json":
-            return '[{"order":"2026101512345","remark":"","amount":"5.00"}]'
-        return original(path, *args, **kwargs)
-
-    monkeypatch.setattr(Path, "read_text", read_text)
-    assert ui._donors() == [{"order": "01512345", "remark": "", "name": "", "amount": "5.00"}]
-    html = client.get("/donate").text
-    assert "赞赏记录" in html
-    assert "单号" in html and "留言" in html and "金额" in html
-    assert BeautifulSoup(html, "html.parser").select_one(".donors td.mono").get_text() == "*01512345"
-    assert "2026101512345" not in html
-    assert "匿名" not in html
+    html = client.get("/").text
+    assert "https://t.me/hoshizukimio" in html
+    assert "https://github.com/HoshizukiMio/csu_dk" in html
+    assert "https://github.com/barkure/csu_dk" in html
+    assert "Forked from" in html
+    for gone in ("donate-modal", "赞赏", "捐赠", "xiaohongshu", "thebarkure@gmail.com"):
+        assert gone not in html
 
 
 def test_login_flow_and_dashboard(client):

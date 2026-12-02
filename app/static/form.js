@@ -14,10 +14,11 @@ document.addEventListener('click', (event) => {
   input.focus();
 });
 
-document.addEventListener('click', event => {
+document.addEventListener('click', (event) => {
   const button = event.target.closest('[data-edit-time]');
   if (!button) return;
   const input = document.getElementById(button.dataset.editTime);
+  if (!input) return;
   const editing = input.classList.contains('hidden');
   input.classList.toggle('hidden', !editing);
   input.previousElementSibling.classList.toggle('hidden', editing);
@@ -35,7 +36,7 @@ document.addEventListener('click', event => {
   }
 });
 
-document.addEventListener('focusout', event => {
+document.addEventListener('focusout', (event) => {
   const input = event.target;
   if (!input.matches('input[name="notBefore"]') || input.value !== input.defaultValue) return;
   if (!event.relatedTarget) return;
@@ -43,16 +44,23 @@ document.addEventListener('focusout', event => {
   if (event.relatedTarget === button) return;
   input.classList.add('hidden');
   input.previousElementSibling.classList.remove('hidden');
-  button.setAttribute('aria-expanded', 'false');
+  if (button) button.setAttribute('aria-expanded', 'false');
 });
 
-document.addEventListener('htmx:before:swap', event => {
+document.addEventListener('htmx:before:swap', (event) => {
   const input = document.activeElement;
   if (input?.matches('input[name="notBefore"]') &&
-      event.detail.tasks.some(task => task.target?.contains(input))) input.blur();
+      event.detail.tasks.some((task) => task.target?.contains(input))) input.blur();
 });
 
-document.addEventListener('htmx:after:swap', event => {
+document.addEventListener('htmx:after:swap', (event) => {
   const message = event.detail.ctx.response?.raw.headers.get('X-Not-Before-Error');
-  if (message) window.alert(JSON.parse(message));
+  if (message) {
+    const text = JSON.parse(message);
+    if (window.UI && typeof window.UI.showToast === 'function') {
+      window.UI.showToast(text, 3600);
+    } else {
+      window.alert(text);
+    }
+  }
 });

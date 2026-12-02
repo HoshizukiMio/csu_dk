@@ -1,7 +1,7 @@
 [project]
 name = "csu-dk"
 version = "0.1.0"
-description = "中南大学妙妙道具：邮箱验证码登录，托管学号密码，自动打卡"
+description = "CSU打卡：邮箱验证码登录，托管学号密码，自动打卡"
 requires-python = ">=3.14"
 license = "MIT"
 dependencies = [

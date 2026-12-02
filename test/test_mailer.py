@@ -1,11 +1,12 @@
-"""邮件发送。"""
+"""SMTP 邮件发送。"""
 from __future__ import annotations
 
 import io
 import json
+import smtplib
+import ssl
 
 import pytest
-import requests
 import structlog
 
 from app import config as cfg
@@ -20,91 +21,158 @@ def log_output(monkeypatch):
     return stream
 
 
-class _Response:
-    def __init__(self, status_code: int, payload: object, text: str = ""):
-        self.status_code = status_code
-        self._payload = payload
-        self.text = text
-
-    def json(self):
-        if isinstance(self._payload, Exception):
-            raise self._payload
-        return self._payload
-
-
 def _enable(monkeypatch, **updates):
     config = cfg.config.model_copy(update={
-        "plunk_secret_key": "sk_test",
-        "plunk_api_url": "https://next-api.useplunk.com",
-        "mail_from": "Barkure <no-reply@example.com>",
+        "smtp_host": "smtp.example.com",
+        "smtp_port": 465,
+        "smtp_username": "mailer-user",
+        "smtp_password": "smtp-secret-password",
+        "smtp_security": "ssl",
+        "mail_from": "HoshizukiMio <no-reply@hoshizukimio.moe>",
         **updates,
     })
     monkeypatch.setattr(cfg, "config", config)
 
 
-def _capture(monkeypatch, status_code=200, payload=None, text=""):
-    captured = []
-    if payload is None:
-        payload = {"success": True, "data": {"emails": [{"email": "email-id"}]}}
+def _capture_smtp(monkeypatch, *, refused: dict | None = None, fail_exc: Exception | None = None):
+    captured: list[dict] = []
 
-    def post(url, json, headers, timeout, allow_redirects):
-        captured.append({"url": url, "json": json, "headers": headers,
-                         "timeout": timeout, "allow_redirects": allow_redirects})
-        return _Response(status_code, payload, text)
+    class _FakeClient:
+        def __init__(self, mode: str, host: str, port: int, timeout: int, context=None):
+            self.record = {
+                "mode": mode,
+                "host": host,
+                "port": port,
+                "timeout": timeout,
+                "context": context,
+                "events": [],
+                "login": None,
+                "message": None,
+                "from_addr": None,
+                "to_addrs": None,
+            }
+            captured.append(self.record)
 
-    monkeypatch.setattr(mailer.requests, "post", post)
+        def __enter__(self):
+            if fail_exc is not None:
+                raise fail_exc
+            return self
+
+        def __exit__(self, exc_type, exc, tb):
+            return False
+
+        def ehlo(self):
+            self.record["events"].append("ehlo")
+
+        def starttls(self, context=None):
+            self.record["events"].append("starttls")
+            self.record["starttls_context"] = context
+
+        def login(self, username: str, password: str):
+            self.record["events"].append("login")
+            self.record["login"] = (username, password)
+
+        def send_message(self, msg, from_addr=None, to_addrs=None):
+            self.record["events"].append("send_message")
+            self.record["message"] = msg
+            self.record["from_addr"] = from_addr
+            self.record["to_addrs"] = to_addrs
+            return refused or {}
+
+    monkeypatch.setattr(
+        mailer.smtplib, "SMTP_SSL",
+        lambda host, port, timeout=None, context=None: _FakeClient("ssl", host, port, timeout, context),
+    )
+    monkeypatch.setattr(
+        mailer.smtplib, "SMTP",
+        lambda host, port, timeout=None: _FakeClient("plain", host, port, timeout),
+    )
     return captured
 
 
-def test_login_code_sends_project_template_without_contact_data(monkeypatch):
+def test_login_code_sends_over_smtp_ssl(monkeypatch):
     _enable(monkeypatch)
-    captured = _capture(monkeypatch)
+    captured = _capture_smtp(monkeypatch)
 
-    assert mailer.send_login_code("user@example.com", "4<24242") == {"sent": True, "id": "email-id"}
+    result = mailer.send_login_code("user@example.com", "4<24242")
 
-    request = captured[0]
-    assert request["url"] == "https://next-api.useplunk.com/v1/send"
-    assert request["headers"] == {"Authorization": "Bearer sk_test"}
-    assert request["allow_redirects"] is False
-    assert request["timeout"] == 15
-    body = request["json"]
-    assert body["to"] == "user@example.com"
-    assert body["from"] == {"name": "Barkure", "email": "no-reply@example.com"}
-    assert body["subject"] == "【妙妙道具】登录验证码"
-    assert "4&lt;24242" in body["body"]
-    assert "4<24242" not in body["body"]
-    assert "10 分钟内有效" in body["body"]
-    assert "template" not in body
-    assert "data" not in body
-    assert "sk_test" not in json.dumps(body)
+    assert result["sent"] is True
+    assert len(result["id"]) == 32
+
+    req = captured[0]
+    assert req["mode"] == "ssl"
+    assert req["host"] == "smtp.example.com"
+    assert req["port"] == 465
+    assert req["timeout"] == 15
+    assert isinstance(req["context"], ssl.SSLContext)
+    assert req["login"] == ("mailer-user", "smtp-secret-password")
+    assert req["from_addr"] == "no-reply@hoshizukimio.moe"
+    assert req["to_addrs"] == ["user@example.com"]
+
+    msg = req["message"]
+    assert msg["To"] == "user@example.com"
+    assert msg["From"] == "HoshizukiMio <no-reply@hoshizukimio.moe>"
+    assert msg["Subject"] == "【CSU打卡】登录验证码"
+    assert msg["Message-ID"] == f"<{result['id']}@hoshizukimio.moe>"
+    body = msg.get_content()
+    assert "4&lt;24242" in body
+    assert "4<24242" not in body
+    assert "10 分钟内有效" in body
+    assert "CSU打卡" in body
+    assert "smtp-secret-password" not in body
+
+
+def test_starttls_mode_upgrades_connection_before_login(monkeypatch):
+    _enable(monkeypatch, smtp_port=587, smtp_security="starttls")
+    captured = _capture_smtp(monkeypatch)
+
+    result = mailer.send_login_code("user@example.com", "123456")
+
+    assert result["sent"] is True
+    req = captured[0]
+    assert req["mode"] == "plain"
+    assert req["port"] == 587
+    assert req["events"] == ["ehlo", "starttls", "ehlo", "login", "send_message"]
+    assert isinstance(req["starttls_context"], ssl.SSLContext)
+
+
+def test_none_security_without_username_skips_tls_and_auth(monkeypatch):
+    _enable(monkeypatch, smtp_port=1025, smtp_security="none", smtp_username="", smtp_password="")
+    captured = _capture_smtp(monkeypatch)
+
+    result = mailer.send_login_code("user@example.com", "654321")
+
+    assert result["sent"] is True
+    req = captured[0]
+    assert req["mode"] == "plain"
+    assert req["port"] == 1025
+    assert req["events"] == ["send_message"]
+    assert req["login"] is None
 
 
 def test_credential_notice_sends_only_username_tail(monkeypatch):
-    _enable(monkeypatch, mail_from="sender@example.com")
-    captured = _capture(monkeypatch)
+    _enable(monkeypatch, mail_from="sender@hoshizukimio.moe")
+    captured = _capture_smtp(monkeypatch)
 
     result = mailer.send_credential_invalid_notice("user@example.com", "7803250916")
     mailer.send_credential_invalid_notice("user@example.com", "")
 
-    assert result == {"sent": True, "id": "email-id"}
+    assert result["sent"] is True
     notice, empty = captured
-    assert notice["json"]["from"] == "sender@example.com"
-    assert notice["json"]["subject"] == "【妙妙道具】账号登录异常"
-    assert "学号尾号 0916" in notice["json"]["body"]
-    assert "7803250916" not in json.dumps(notice["json"])
-    assert "学号尾号" not in empty["json"]["body"]
-    assert "data" not in notice["json"]
+    assert notice["message"]["From"] == "sender@hoshizukimio.moe"
+    assert notice["message"]["Subject"] == "【CSU打卡】账号登录异常"
+    notice_body = notice["message"].get_content()
+    assert "学号尾号 0916" in notice_body
+    assert "7803250916" not in notice_body
+    assert "学号尾号" not in empty["message"].get_content()
 
 
 @pytest.mark.parametrize("send_notice", [False, True], ids=["login-code", "credential-notice"])
 def test_mail_errors_hide_upstream_details(monkeypatch, send_notice):
     _enable(monkeypatch)
-    secret = "token=eyJsecret.payload.signature"
+    secret = "smtp-secret-password"
+    _capture_smtp(monkeypatch, fail_exc=smtplib.SMTPAuthenticationError(535, f"auth failed: {secret}".encode()))
 
-    def fail(*_args, **_kwargs):
-        raise requests.ConnectionError(secret)
-
-    monkeypatch.setattr(mailer.requests, "post", fail)
     send = (lambda: mailer.send_credential_invalid_notice("user@example.com", "12345678")) \
         if send_notice else (lambda: mailer.send_login_code("user@example.com", "424242"))
 
@@ -113,52 +181,38 @@ def test_mail_errors_hide_upstream_details(monkeypatch, send_notice):
 
     assert exc.value.message == "邮件发送失败，请稍后重试"
     assert secret not in str(exc.value)
-    assert isinstance(exc.value.__cause__, requests.ConnectionError)
+    assert isinstance(exc.value.__cause__, smtplib.SMTPAuthenticationError)
 
 
-def test_http_error_body_is_not_attached(monkeypatch):
+def test_refused_recipient_raises_generic_failure(monkeypatch):
     _enable(monkeypatch)
-    _capture(monkeypatch, status_code=401, text="sk_test leaked in body")
+    _capture_smtp(monkeypatch, refused={"user@example.com": (550, b"user@example.com rejected")})
 
     with pytest.raises(UpstreamError) as exc:
         mailer.send_login_code("user@example.com", "424242")
 
+    assert exc.value.message == "邮件发送失败，请稍后重试"
+    assert "user@example.com" not in str(exc.value)
     assert exc.value.__cause__ is None
-    assert "sk_test" not in str(exc.value)
-    assert "leaked" not in str(exc.value)
 
 
 @pytest.mark.parametrize("send_notice", [False, True], ids=["login-code", "credential-notice"])
 def test_success_logs_hide_mail_recipient_and_content(monkeypatch, log_output, capsys, send_notice):
     _enable(monkeypatch)
-    _capture(monkeypatch, payload={"success": True, "data": {"emails": [{"email": "message-id"}]}})
+    _capture_smtp(monkeypatch)
 
     if send_notice:
-        mailer.send_credential_invalid_notice("user@example.com", "8301210402")
+        result = mailer.send_credential_invalid_notice("user@example.com", "8301210402")
     else:
-        mailer.send_login_code("user@example.com", "424242")
+        result = mailer.send_login_code("user@example.com", "424242")
 
     text = log_output.getvalue() + capsys.readouterr().out
-    for secret in ("user@example.com", "8301210402", "424242", "sk_test"):
+    for secret in ("user@example.com", "8301210402", "424242", "smtp-secret-password"):
         assert secret not in text
     row = json.loads(log_output.getvalue())
     assert row["event"] == ("mail.credential_invalid_sent" if send_notice else "mail.verification_code_sent")
     assert row["email"] == "***"
-    assert row["message_id"] == "message-id"
-
-
-@pytest.mark.parametrize("payload", [
-    {"success": False, "error": {"message": "user@example.com"}},
-    {"success": True, "data": None},
-    {"success": True, "data": []},
-    {"success": True, "data": "invalid"},
-])
-def test_rejected_payload_is_a_generic_failure(monkeypatch, payload):
-    _enable(monkeypatch)
-    _capture(monkeypatch, payload=payload)
-
-    with pytest.raises(UpstreamError, match="邮件发送失败"):
-        mailer.send_login_code("user@example.com", "424242")
+    assert row["message_id"] == result["id"]
 
 
 def test_debug_code_is_explicit_and_hides_recipient(log_output, capsys):
@@ -181,7 +235,9 @@ def test_unconfigured_notice_logs_without_recipient(log_output, capsys):
 
 
 def test_parse_mail_from_keeps_display_name():
-    assert cfg.parse_mail_from("Barkure <no-reply@example.com>") == {
-        "name": "Barkure", "email": "no-reply@example.com",
-    }
-    assert cfg.parse_mail_from("sender@example.com") == "sender@example.com"
+    assert cfg.parse_mail_from("HoshizukiMio <no-reply@hoshizukimio.moe>") == cfg.MailAddress(
+        name="HoshizukiMio", email="no-reply@hoshizukimio.moe",
+    )
+    assert cfg.parse_mail_from("sender@hoshizukimio.moe") == cfg.MailAddress(
+        name="", email="sender@hoshizukimio.moe",
+    )

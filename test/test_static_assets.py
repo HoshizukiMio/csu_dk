@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 STATIC = Path(__file__).resolve().parent.parent / "app" / "static"
-OUR_SCRIPTS = ["login.js", "form.js"]
+OUR_SCRIPTS = ["theme-init.js", "ui-core.js", "login.js", "form.js"]
 HTMX_VERSION = "4.0.0"
 
 
@@ -35,7 +35,7 @@ def test_static_script_parses(name: str):
     assert result.returncode == 0, f"{name} 语法错误：{result.stderr}"
 
 
-@pytest.mark.parametrize("name", [*OUR_SCRIPTS, "app.css"])
+@pytest.mark.parametrize("name", [*OUR_SCRIPTS, "design-system.css", "app.css"])
 def test_comments_are_balanced(name: str):
     text = (STATIC / name).read_text()
     assert text.count("/*") == text.count("*/"), f"{name} 的块注释不配平（多半是被删注释的脚本删坏了）"

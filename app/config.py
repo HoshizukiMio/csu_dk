@@ -26,7 +26,16 @@ KEY_BYTES = 32
 _NAMED_FROM = re.compile(r"^(?P<name>.*?)\s*<(?P<email>[^<>\s]+)>\s*$")
 
 
-def parse_mail_from(value: str) -> str | dict[str, str]:
+_SMTP_SECURITIES = frozenset({"ssl", "starttls", "none"})
+
+
+@dataclass(frozen=True)
+class MailAddress:
+    name: str
+    email: str
+
+
+def parse_mail_from(value: str) -> MailAddress:
     """解析发件人地址及显示名称。"""
     raw = value.strip()
     match = _NAMED_FROM.fullmatch(raw)
@@ -36,9 +45,7 @@ def parse_mail_from(value: str) -> str | dict[str, str]:
     except EmailNotValidError as error:
         raise ValueError(f"MAIL_FROM 不是合法发件人：{value}") from error
     name = match.group("name").strip().strip('"') if match else ""
-    if name:
-        return {"name": name, "email": normalized}
-    return normalized
+    return MailAddress(name=name, email=normalized)
 
 
 @dataclass(frozen=True)
@@ -107,8 +114,11 @@ class Settings(BaseSettings):
     # 同一 IP 每 30 分钟内的验证码校验上限
     login_code_verify_max: int = Field(default=5, ge=1, le=1000)
 
-    plunk_secret_key: str = Field(default="", validation_alias="PLUNK_SECRET_KEY")
-    plunk_api_url: str = Field(default="https://next-api.useplunk.com", validation_alias="PLUNK_API_URL")
+    smtp_host: str = Field(default="", validation_alias="SMTP_HOST")
+    smtp_port: int = Field(default=465, ge=1, le=65535, validation_alias="SMTP_PORT")
+    smtp_username: str = Field(default="", validation_alias="SMTP_USERNAME")
+    smtp_password: str = Field(default="", validation_alias="SMTP_PASSWORD")
+    smtp_security: str = Field(default="ssl", validation_alias="SMTP_SECURITY")
     mail_from: str = Field(default="", validation_alias="MAIL_FROM")
 
     @field_validator("data_dir", mode="before")
@@ -119,24 +129,48 @@ class Settings(BaseSettings):
             raise ValueError("数据目录不能为空")
         return value
 
-    @field_validator("plunk_secret_key", mode="before")
+    @field_validator("smtp_host", "smtp_username", mode="before")
     @classmethod
-    def _blank_plunk_secret(cls, value: object) -> object:
+    def _blank_smtp_text(cls, value: object) -> object:
         return "" if value in ("", None) else str(value).strip()
 
-    @field_validator("plunk_api_url", mode="before")
+    @field_validator("smtp_password", mode="before")
     @classmethod
-    def _blank_plunk_url(cls, value: object) -> object:
-        if value in ("", None):
-            return "https://next-api.useplunk.com"
-        return str(value).strip().rstrip("/")
+    def _blank_smtp_password(cls, value: object) -> object:
+        return "" if value is None else str(value)
 
-    @field_validator("plunk_api_url")
+    @field_validator("smtp_host")
     @classmethod
-    def _valid_plunk_url(cls, value: str) -> str:
-        parsed = urlsplit(value)
-        if parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username or parsed.password:
-            raise ValueError(f"PLUNK_API_URL 不是合法的 http(s) 地址：{value}")
+    def _valid_smtp_host(cls, value: str) -> str:
+        if not value:
+            return ""
+        if "://" in value or any(ch.isspace() for ch in value) or "/" in value or "@" in value:
+            raise ValueError(f"SMTP_HOST 不是合法的主机名：{value}")
+        return value
+
+    @field_validator("smtp_port", mode="before")
+    @classmethod
+    def _blank_smtp_port(cls, value: object) -> object:
+        if value in ("", None):
+            return 465
+        if isinstance(value, str):
+            stripped = value.strip()
+            return stripped or 465
+        return value
+
+    @field_validator("smtp_security", mode="before")
+    @classmethod
+    def _blank_smtp_security(cls, value: object) -> object:
+        if value in ("", None):
+            return "ssl"
+        stripped = str(value).strip().lower()
+        return stripped or "ssl"
+
+    @field_validator("smtp_security")
+    @classmethod
+    def _valid_smtp_security(cls, value: str) -> str:
+        if value not in _SMTP_SECURITIES:
+            raise ValueError(f"SMTP_SECURITY 仅支持 ssl、starttls 或 none：{value}")
         return value
 
     @field_validator("mail_from")
